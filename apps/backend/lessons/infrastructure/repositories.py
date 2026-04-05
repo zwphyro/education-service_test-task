@@ -18,6 +18,17 @@ def get_session_for_update_or_none(session_id) -> LessonSession | None:
     return LessonSession.objects.select_for_update().filter(id=session_id).first()
 
 
+def get_session_or_none(session_id) -> LessonSession | None:
+    return LessonSession.objects.filter(id=session_id).first()
+
+
+def get_session_or_raise(session_id) -> LessonSession:
+    session = get_session_or_none(session_id)
+    if session is None:
+        raise LessonSessionNotFoundError(f"Lesson session {session_id} not found.")
+    return session
+
+
 def save_session(session: LessonSession, update_fields: list[str]) -> None:
     session.save(update_fields=update_fields)
 
@@ -26,6 +37,10 @@ def get_current_interaction(session: LessonSession) -> InteractionRecord | None:
     return session.interaction_records.filter(
         question_order=session.current_question_order
     ).first()
+
+
+def get_interaction_history(session: LessonSession) -> list[InteractionRecord]:
+    return list(session.interaction_records.order_by("question_order", "created_at"))
 
 
 def save_submission_interaction(

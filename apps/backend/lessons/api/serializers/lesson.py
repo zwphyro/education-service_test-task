@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from lessons.api.serializers.interaction import InteractionRecordSerializer
 from lessons.api.serializers.shared import QuestionSerializer
 
 
@@ -14,3 +15,13 @@ class NextQuestionResponseSerializer(serializers.Serializer):
     status = serializers.CharField()
     question_timeout_seconds = serializers.IntegerField(required=False)
     question = QuestionSerializer(allow_null=True)
+
+
+class LessonStateResponseSerializer(serializers.Serializer):
+    session_id = serializers.UUIDField()
+    status = serializers.CharField()
+    question_timeout_seconds = serializers.IntegerField()
+    lesson_completed = serializers.BooleanField()
+    question = QuestionSerializer(allow_null=True)
+    current_interaction = InteractionRecordSerializer(allow_null=True)
+    interaction_history = InteractionRecordSerializer(many=True)
