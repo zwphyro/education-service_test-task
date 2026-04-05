@@ -1,15 +1,140 @@
 services:
-  ml-service:
-    container_name: ml-service
-    image: ml-service
-    build: 
-      context: apps/ml-service
+  backend:
+    container_name: ${BACKEND_CONTAINER_NAME}
+    image: education_backend
+    build:
+      context: apps/backend
       dockerfile: Dockerfile
+    environment:
+      - DJANGO_DEBUG=${DJANGO_DEBUG}
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS}
+      - DJANGO_TIME_ZONE=${DJANGO_TIME_ZONE}
+      - BACKEND_QUESTION_TIMEOUT_SECONDS=${BACKEND_QUESTION_TIMEOUT_SECONDS}
+      - ML_SERVICE_TIMEOUT_SECONDS=${ML_SERVICE_TIMEOUT_SECONDS}
+      - ML_SERVICE_HOST=${ML_SERVICE_HOST}
+      - ML_SERVICE_PORT=${ML_SERVICE_PORT}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: >
+      sh -c "uv run python manage.py migrate &&
+      uv run uvicorn config.asgi:application --host 0.0.0.0 --port 8000"
     ports:
-      - 8000:8000
+      - ${BACKEND_PORT}:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ml_service:
+        condition: service_started
+    restart: always
     networks:
       - default_network
 
+  celery:
+    container_name: ${CELERY_WORKER_CONTAINER_NAME}
+    image: education_backend
+    build:
+      context: apps/backend
+      dockerfile: Dockerfile
+    environment:
+      - DJANGO_DEBUG=${DJANGO_DEBUG}
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS}
+      - DJANGO_TIME_ZONE=${DJANGO_TIME_ZONE}
+      - BACKEND_QUESTION_TIMEOUT_SECONDS=${BACKEND_QUESTION_TIMEOUT_SECONDS}
+      - ML_SERVICE_TIMEOUT_SECONDS=${ML_SERVICE_TIMEOUT_SECONDS}
+      - ML_SERVICE_HOST=${ML_SERVICE_HOST}
+      - ML_SERVICE_PORT=${ML_SERVICE_PORT}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_HOST=${POSTGRES_HOST}
+      - POSTGRES_PORT=${POSTGRES_PORT}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: ["uv", "run", "celery", "-A", "config", "worker", "-l", "info"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ml_service:
+        condition: service_started
+    restart: always
+    networks:
+      - default_network
+
+  ml_service:
+    container_name: ${ML_SERVICE_CONTAINER_NAME}
+    image: ml_service
+    build: 
+      context: apps/ml-service
+      dockerfile: Dockerfile
+    environment:
+      - ML_SERVICE_PORT=${ML_SERVICE_PORT}
+    command: ["uv", "run", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "${ML_SERVICE_PORT}"]
+    ports:
+      - ${ML_SERVICE_PORT}:${ML_SERVICE_PORT}
+    networks:
+      - default_network
+
+  postgres:
+    image: postgres:17.6-alpine3.22
+    container_name: ${POSTGRES_CONTAINER_NAME}
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    command: ["postgres", "-p", "${POSTGRES_PORT}"]
+    ports:
+      - ${POSTGRES_PORT}:${POSTGRES_PORT}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "${POSTGRES_PORT}", "-d", "${POSTGRES_DB}", "-U", "${POSTGRES_USER}", "-q"]
+      start_period: 5s
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: always
+    networks:
+      - default_network
+
+  redis:
+    image: redis:8.2.3-alpine3.22
+    container_name: ${REDIS_CONTAINER_NAME}
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    ports:
+      - ${REDIS_PORT}:${REDIS_PORT}
+    command: >
+      redis-server
+      --requirepass "${REDIS_PASSWORD}"
+      --port ${REDIS_PORT}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "${REDIS_PORT}", "-a", "${REDIS_PASSWORD}", "ping"]
+      start_period: 5s
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: always
+    networks:
+      - default_network
+
+volumes:
+  postgres_data:
+  redis_data:
 
 networks:
   default_network:

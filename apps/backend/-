@@ -1,0 +1,396 @@
+openapi: 3.0.3
+info:
+  title: Education Backend API
+  version: 1.0.0
+  description: REST API for lesson sessions and interaction records. Realtime websocket
+    updates are available separately at /ws/lessons/{session_id}/.
+paths:
+  /api/schema/:
+    get:
+      operationId: schema_retrieve
+      description: |-
+        OpenApi3 schema for this API. Format can be selected via content negotiation.
+
+        - YAML: application/vnd.oai.openapi
+        - JSON: application/vnd.oai.openapi+json
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - json
+          - yaml
+      - in: query
+        name: lang
+        schema:
+          type: string
+          enum:
+          - af
+          - ar
+          - ar-dz
+          - ast
+          - az
+          - be
+          - bg
+          - bn
+          - br
+          - bs
+          - ca
+          - ckb
+          - cs
+          - cy
+          - da
+          - de
+          - dsb
+          - el
+          - en
+          - en-au
+          - en-gb
+          - eo
+          - es
+          - es-ar
+          - es-co
+          - es-mx
+          - es-ni
+          - es-ve
+          - et
+          - eu
+          - fa
+          - fi
+          - fr
+          - fy
+          - ga
+          - gd
+          - gl
+          - he
+          - hi
+          - hr
+          - hsb
+          - ht
+          - hu
+          - hy
+          - ia
+          - id
+          - ig
+          - io
+          - is
+          - it
+          - ja
+          - ka
+          - kab
+          - kk
+          - km
+          - kn
+          - ko
+          - ky
+          - lb
+          - lt
+          - lv
+          - mk
+          - ml
+          - mn
+          - mr
+          - ms
+          - my
+          - nb
+          - ne
+          - nl
+          - nn
+          - os
+          - pa
+          - pl
+          - pt
+          - pt-br
+          - ro
+          - ru
+          - sk
+          - sl
+          - sq
+          - sr
+          - sr-latn
+          - sv
+          - sw
+          - ta
+          - te
+          - tg
+          - th
+          - tk
+          - tr
+          - tt
+          - udm
+          - ug
+          - uk
+          - ur
+          - uz
+          - vi
+          - zh-hans
+          - zh-hant
+      tags:
+      - schema
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/vnd.oai.openapi:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/yaml:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/vnd.oai.openapi+json:
+              schema:
+                type: object
+                additionalProperties: {}
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/interactions/:
+    post:
+      operationId: createInteraction
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InteractionCreate'
+        required: true
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractionCreateResponse'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InteractionCreateResponse'
+          description: ''
+  /api/v1/lessons/{session_id}/next-question/:
+    get:
+      operationId: getNextLessonQuestion
+      parameters:
+      - in: path
+        name: session_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextQuestionResponse'
+          description: ''
+  /api/v1/lessons/start/:
+    post:
+      operationId: startLesson
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonStartResponse'
+          description: ''
+components:
+  schemas:
+    AnswerSourceEnum:
+      enum:
+      - manual
+      - timeout
+      type: string
+      description: |-
+        * `manual` - Manual
+        * `timeout` - Timeout
+    InteractionCreate:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        question_id:
+          type: integer
+        user_answer:
+          type: string
+          nullable: true
+          default: ''
+      required:
+      - question_id
+      - session_id
+    InteractionCreateResponse:
+      type: object
+      properties:
+        interaction:
+          $ref: '#/components/schemas/InteractionRecord'
+        status:
+          type: string
+        checking_started:
+          type: boolean
+      required:
+      - checking_started
+      - interaction
+      - status
+    InteractionRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        session_id:
+          type: string
+          format: uuid
+          readOnly: true
+        question_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        question_order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        question_text:
+          type: string
+        user_answer:
+          type: string
+        answer_source:
+          $ref: '#/components/schemas/AnswerSourceEnum'
+        ml_status:
+          $ref: '#/components/schemas/MlStatusEnum'
+        ml_result:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        ml_error_code:
+          type: string
+          maxLength: 64
+        ml_error_message:
+          type: string
+        asked_at:
+          type: string
+          format: date-time
+        answered_at:
+          type: string
+          format: date-time
+          nullable: true
+        ml_requested_at:
+          type: string
+          format: date-time
+          nullable: true
+        ml_responded_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - answer_source
+      - asked_at
+      - created_at
+      - id
+      - question_id
+      - question_order
+      - question_text
+      - session_id
+      - updated_at
+    LessonStartResponse:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        question_timeout_seconds:
+          type: integer
+        question:
+          $ref: '#/components/schemas/Question'
+      required:
+      - question
+      - question_timeout_seconds
+      - session_id
+    MlStatusEnum:
+      enum:
+      - pending
+      - processing
+      - success
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `processing` - Processing
+        * `success` - Success
+        * `failed` - Failed
+    NextQuestionResponse:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        question_timeout_seconds:
+          type: integer
+        question:
+          allOf:
+          - $ref: '#/components/schemas/Question'
+          nullable: true
+      required:
+      - question
+      - session_id
+      - status
+    Question:
+      type: object
+      properties:
+        id:
+          type: integer
+        order:
+          type: integer
+        question_text:
+          type: string
+      required:
+      - id
+      - order
+      - question_text
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
