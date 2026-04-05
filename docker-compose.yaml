@@ -1,0 +1,16 @@
+services:
+  ml-service:
+    container_name: ml-service
+    image: ml-service
+    build: 
+      context: apps/ml-service
+      dockerfile: Dockerfile
+    ports:
+      - 8000:8000
+    networks:
+      - default_network
+
+
+networks:
+  default_network:
+    driver: bridge
