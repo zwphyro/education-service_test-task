@@ -17,11 +17,11 @@ import type { LessonResultKind, Question } from "@/lib/lesson/types";
 
 type QuestionCardProps = {
   answer: string;
-  canGoNext: boolean;
   isBackHomeVisible?: boolean;
   isAnswerDisabled: boolean;
   isNextDisabled: boolean;
   message?: string | null;
+  nextActionLabel?: string;
   onAnswerChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
   onBackHome?: () => void;
   onNextQuestion: () => void;
@@ -34,11 +34,11 @@ type QuestionCardProps = {
 
 const QuestionCard = ({
   answer,
-  canGoNext,
   isBackHomeVisible = false,
   isAnswerDisabled,
   isNextDisabled,
   message = null,
+  nextActionLabel = lessonContent.nextQuestion,
   onAnswerChange,
   onBackHome,
   onNextQuestion,
@@ -70,14 +70,8 @@ const QuestionCard = ({
               <LoaderCircle className="text-primary animate-spin" />
               <div className="space-y-1">
                 <p className="font-medium">{lessonContent.checkingTitle}</p>
-                <p className="text-muted-foreground text-sm">
-                  {lessonContent.checkingDescription}
-                </p>
               </div>
             </div>
-            <Skeleton className="h-5 w-full" />
-            <Skeleton className="h-5 w-4/5" />
-            <Skeleton className="h-24 w-full" />
           </div>
         ) : null}
 
@@ -87,9 +81,6 @@ const QuestionCard = ({
               <p className="text-base leading-7">{question.question_text}</p>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="lesson-answer">
-                {lessonContent.answerLabel}
-              </label>
               <Textarea
                 id="lesson-answer"
                 value={answer}
@@ -117,7 +108,7 @@ const QuestionCard = ({
         ) : null}
         {stage === "result" ? (
           <Button onClick={onNextQuestion} disabled={isNextDisabled}>
-            {canGoNext ? lessonContent.nextQuestion : lessonContent.backToStart}
+            {nextActionLabel}
           </Button>
         ) : null}
         {isBackHomeVisible && onBackHome ? (

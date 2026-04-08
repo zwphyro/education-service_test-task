@@ -4,7 +4,8 @@ import createClient from "openapi-react-query";
 
 import type { paths } from "./v1";
 
-const API_BASE_URL = "http://localhost:8001";
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8001";
 
 const fetchClient = createFetchClient<paths>({
   baseUrl: API_BASE_URL,

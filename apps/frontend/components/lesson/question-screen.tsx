@@ -33,6 +33,28 @@ type QuestionScreenProps = {
   sessionId: string;
 };
 
+const getRemainingSecondsFromAskedAt = ({
+  askedAt,
+  timeoutSeconds,
+}: {
+  askedAt: string | null;
+  timeoutSeconds: number;
+}) => {
+  if (askedAt === null) {
+    return timeoutSeconds;
+  }
+
+  const askedAtMs = new Date(askedAt).getTime();
+
+  if (Number.isNaN(askedAtMs)) {
+    return timeoutSeconds;
+  }
+
+  const elapsedSeconds = Math.floor((Date.now() - askedAtMs) / 1000);
+
+  return Math.max(timeoutSeconds - elapsedSeconds, 0);
+};
+
 const getStageFromState = (state: LessonStateResponse): LessonUiStage => {
   if (state.current_interaction !== null) {
     if (
@@ -99,15 +121,17 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
     [lessonState],
   );
 
-  const canGoNext = useMemo(
-    () =>
-      Boolean(
-        lessonState &&
-          isNextActionEnabled &&
-          !lessonState.lesson_completed,
-      ),
-    [isNextActionEnabled, lessonState],
-  );
+  const nextActionLabel = useMemo(() => {
+    if (isSessionMissing) {
+      return lessonContent.backToStart;
+    }
+
+    if (lessonState?.lesson_completed) {
+      return lessonContent.backToStart;
+    }
+
+    return lessonContent.nextQuestion;
+  }, [isSessionMissing, lessonState?.lesson_completed]);
 
   const applyLessonState = useCallback((state: LessonStateResponse) => {
     setLessonState(state);
@@ -120,7 +144,12 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
 
     if (state.status === "awaiting_answer") {
       setAnswer("");
-      setRemainingSeconds(state.question_timeout_seconds);
+      setRemainingSeconds(
+        getRemainingSecondsFromAskedAt({
+          askedAt: state.current_question_asked_at,
+          timeoutSeconds: state.question_timeout_seconds,
+        }),
+      );
       timeoutTriggeredRef.current = false;
     }
     if (state.lesson_completed) {
@@ -178,8 +207,8 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
             nextInteraction === null
               ? currentState.interaction_history
               : currentState.interaction_history.map((interaction) =>
-                  interaction.id === nextInteraction.id ? nextInteraction : interaction,
-                ),
+                interaction.id === nextInteraction.id ? nextInteraction : interaction,
+              ),
         };
       });
     },
@@ -210,6 +239,13 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
       return;
     }
 
+    const nextStatus =
+      message.data.answer_source === "timeout" ||
+        message.data.ml_status === "success" ||
+        message.data.ml_status === "failed"
+        ? "ready_for_next_question"
+        : "checking_answer";
+
     updateInteractionState((currentInteraction) => {
       if (currentInteraction === null) {
         void syncLessonState();
@@ -227,7 +263,11 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
         ml_error_code: message.data.ml_error_code,
         ml_error_message: message.data.ml_error_message,
       };
-    }, "checking_answer");
+    }, nextStatus);
+
+    if (nextStatus === "ready_for_next_question") {
+      setIsNextActionEnabled(true);
+    }
   }, [sessionId, syncLessonState, updateInteractionState]);
 
   const handleAnswerChange = (event: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -238,6 +278,7 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
     if (
       lessonState?.question === null ||
       lessonState?.question === undefined ||
+      remainingSeconds <= 0 ||
       isMutating
     ) {
       return;
@@ -316,6 +357,7 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
     }
 
     if (remainingSeconds <= 0) {
+      setStatusMessage(lessonContent.checkingDescription);
       return;
     }
 
@@ -388,10 +430,10 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
     return (
       <QuestionCard
         answer=""
-        canGoNext={false}
         isBackHomeVisible
         isAnswerDisabled
         isNextDisabled
+        nextActionLabel={lessonContent.backToStart}
         message={lessonContent.sessionMissing}
         onAnswerChange={handleAnswerChange}
         onBackHome={handleBackHome}
@@ -408,10 +450,10 @@ const QuestionScreen = ({ sessionId }: QuestionScreenProps) => {
   return (
     <QuestionCard
       answer={answer}
-      canGoNext={canGoNext}
-      isAnswerDisabled={isMutating || stage !== "answering"}
+      isAnswerDisabled={isMutating || stage !== "answering" || remainingSeconds <= 0}
       isNextDisabled={isMutating || !isNextActionEnabled}
       message={statusMessage}
+      nextActionLabel={nextActionLabel}
       onAnswerChange={handleAnswerChange}
       onNextQuestion={handleNextQuestion}
       onSubmitAnswer={handleSubmitAnswer}
