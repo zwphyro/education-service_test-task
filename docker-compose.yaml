@@ -1,10 +1,34 @@
 services:
+  frontend:
+    container_name: ${FRONTEND_CONTAINER_NAME}
+    image: education_frontend
+    build:
+      context: apps/frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
+        FRONTEND_PORT: ${FRONTEND_PORT}
+    environment:
+      - NODE_ENV=production
+      - PORT=${FRONTEND_PORT}
+      - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
+    ports:
+      - ${FRONTEND_PORT}:${FRONTEND_PORT}
+    depends_on:
+      backend:
+        condition: service_started
+    restart: always
+    networks:
+      - default_network
+
   backend:
     container_name: ${BACKEND_CONTAINER_NAME}
     image: education_backend
     build:
       context: apps/backend
       dockerfile: Dockerfile
+      args:
+        BACKEND_PORT: ${BACKEND_PORT}
     environment:
       - DJANGO_DEBUG=${DJANGO_DEBUG}
       - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
@@ -24,11 +48,12 @@ services:
       - REDIS_HOST=${REDIS_HOST}
       - REDIS_PORT=${REDIS_PORT}
       - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - PORT=${BACKEND_PORT}
     command: >
       sh -c "uv run python manage.py migrate &&
-      uv run uvicorn config.asgi:application --host 0.0.0.0 --port 8000"
+      uv run uvicorn config.asgi:application --host 0.0.0.0 --port ${BACKEND_PORT}"
     ports:
-      - ${BACKEND_PORT}:8000
+      - ${BACKEND_PORT}:${BACKEND_PORT}
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,6 +71,8 @@ services:
     build:
       context: apps/backend
       dockerfile: Dockerfile
+      args:
+        BACKEND_PORT: ${BACKEND_PORT}
     environment:
       - DJANGO_DEBUG=${DJANGO_DEBUG}
       - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
@@ -83,8 +110,11 @@ services:
     build: 
       context: apps/ml-service
       dockerfile: Dockerfile
+      args:
+        ML_SERVICE_PORT: ${ML_SERVICE_PORT}
     environment:
       - ML_SERVICE_PORT=${ML_SERVICE_PORT}
+      - PORT=${ML_SERVICE_PORT}
     command: ["uv", "run", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "${ML_SERVICE_PORT}"]
     ports:
       - ${ML_SERVICE_PORT}:${ML_SERVICE_PORT}

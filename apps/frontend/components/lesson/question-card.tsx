@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { lessonContent } from "@/lib/lesson/content";
 import type { LessonResultKind, Question } from "@/lib/lesson/types";
