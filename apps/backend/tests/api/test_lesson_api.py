@@ -24,6 +24,7 @@ class LessonApiTests(TransactionTestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["question"]["order"], 1)
         self.assertTrue(response.data["question_timeout_seconds"] > 0)
+        self.assertIsNotNone(response.data["current_question_asked_at"])
         apply_async.assert_called_once()
 
     @patch("lessons.tasks.timeout_tasks.timeout_unanswered_question.apply_async")
@@ -57,5 +58,6 @@ class LessonApiTests(TransactionTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["question"]["order"], 2)
+        self.assertIsNotNone(response.data["current_question_asked_at"])
         self.assertEqual(LessonSession.objects.get(id=session_id).current_question_order, 2)
         self.assertTrue(apply_async.call_count >= 2)

@@ -142,6 +142,8 @@ export interface components {
             /** Format: uuid */
             session_id: string;
             question_timeout_seconds: number;
+            /** Format: date-time */
+            current_question_asked_at: string;
             question: components["schemas"]["Question"];
         };
         LessonStateResponse: {
@@ -149,6 +151,8 @@ export interface components {
             session_id: string;
             status: string;
             question_timeout_seconds: number;
+            /** Format: date-time */
+            current_question_asked_at: string | null;
             lesson_completed: boolean;
             question: components["schemas"]["Question"] | null;
             current_interaction: components["schemas"]["InteractionRecord"] | null;
@@ -167,6 +171,8 @@ export interface components {
             session_id: string;
             status: string;
             question_timeout_seconds?: number;
+            /** Format: date-time */
+            current_question_asked_at?: string;
             question: components["schemas"]["Question"] | null;
         };
         Question: {

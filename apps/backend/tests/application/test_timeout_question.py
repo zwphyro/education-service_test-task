@@ -10,8 +10,10 @@ from lessons.models import InteractionRecord, LessonSession
 class TimeoutQuestionUseCaseTests(TransactionTestCase):
     reset_sequences = True
 
-    @patch("lessons.tasks.interaction_tasks.check_interaction_answer.delay")
-    def test_timeout_task_creates_empty_answer_record(self, delay: Mock) -> None:
+    @patch("lessons.application.use_cases.timeout_question.broadcast_lesson_event_after_commit")
+    def test_timeout_task_creates_terminal_timeout_record(
+        self, broadcast_after_commit: Mock
+    ) -> None:
         session = LessonSession.objects.create(
             current_question_id=1,
             current_question_order=1,
@@ -24,5 +26,6 @@ class TimeoutQuestionUseCaseTests(TransactionTestCase):
         interaction = InteractionRecord.objects.get()
         self.assertEqual(interaction.answer_source, InteractionRecord.AnswerSource.TIMEOUT)
         self.assertEqual(interaction.user_answer, "")
-        self.assertEqual(interaction.ml_status, InteractionRecord.MLStatus.PENDING)
-        delay.assert_called_once_with(interaction.id)
+        self.assertEqual(interaction.ml_status, InteractionRecord.MLStatus.SUCCESS)
+        self.assertEqual(interaction.ml_result, 0)
+        self.assertEqual(broadcast_after_commit.call_count, 3)

@@ -28,6 +28,7 @@ class LessonStartAPIView(APIView):
         payload = {
             "session_id": result.session.id,
             "question_timeout_seconds": settings.BACKEND_QUESTION_TIMEOUT_SECONDS,
+            "current_question_asked_at": result.session.current_question_asked_at,
             "question": QuestionSerializer.from_question(result.question),
         }
         return Response(
@@ -63,6 +64,7 @@ class LessonNextQuestionAPIView(APIView):
             payload["question_timeout_seconds"] = (
                 settings.BACKEND_QUESTION_TIMEOUT_SECONDS
             )
+            payload["current_question_asked_at"] = result.session.current_question_asked_at
 
         return Response(
             NextQuestionResponseSerializer(payload).data,
@@ -88,6 +90,7 @@ class LessonStateAPIView(APIView):
             "session_id": result.session.id,
             "status": result.status,
             "question_timeout_seconds": settings.BACKEND_QUESTION_TIMEOUT_SECONDS,
+            "current_question_asked_at": result.session.current_question_asked_at,
             "lesson_completed": result.lesson_completed,
             "question": (
                 QuestionSerializer.from_question(result.question)

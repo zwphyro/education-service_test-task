@@ -24,6 +24,7 @@ class LessonStateApiTests(TransactionTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "awaiting_answer")
         self.assertEqual(response.data["question"]["order"], 1)
+        self.assertIsNotNone(response.data["current_question_asked_at"])
         self.assertIsNone(response.data["current_interaction"])
         self.assertEqual(response.data["interaction_history"], [])
         apply_async.assert_called_once()
@@ -54,6 +55,7 @@ class LessonStateApiTests(TransactionTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "ready_for_next_question")
+        self.assertIsNotNone(response.data["current_question_asked_at"])
         self.assertEqual(response.data["current_interaction"]["id"], interaction.id)
         self.assertEqual(len(response.data["interaction_history"]), 1)
         self.assertEqual(response.data["interaction_history"][0]["id"], interaction.id)
